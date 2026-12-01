@@ -53,7 +53,7 @@
       <tr><th scope="row"><code>problem.objective</code>, <code>problem.constraints</code>, <code>problem.bounds</code>, <code>problem.relations</code>, <code>problem.sense</code></th><td><code>Fraction[]</code>, <code>Fraction[][]</code>, <code>Fraction[]</code>, <code>string[]</code>, <code>"max" | "min"</code></td><td>Те же пять частей после чтения ввода. Полные имена напоминают, где коэффициенты цели, где матрица ограничений, а где правые части. <code>constraints[i][j]</code> — коэффициент при переменной \(j+1\) в ограничении \(i+1\).</td></tr>
       <tr><th scope="row"><code>table.matrix</code>, <code>table.right</code>, <code>table.prices</code></th><td><code>Fraction[][]</code>, <code>Fraction[]</code>, <code>Fraction[]</code></td><td>Рабочая матрица, правый столбец \(\delta\) и коэффициенты текущей цели \(c_j\). На бумаге ты можешь зачеркнуть старый коэффициент. В коде изменяется только рабочая таблица, а исходная цель остаётся в <code>problem.objective</code>. Название <code>prices</code> означает коэффициенты цели при переменных.</td></tr>
       <tr><th scope="row"><code>table.basic</code>, <code>table.nonbasic</code>, <code>table.variableNames</code></th><td><code>number[]</code>, <code>number[]</code>, <code>string[]</code></td><td>В тетради подпиши строки базисными \(x_i\), а колонки свободными. В коде базис и свободные хранят номера столбцов с нуля. <code>basic[1] = 3</code> означает, что строку 2 подписывает переменная из столбца 4. Напечатанное имя берётся из <code>variableNames[3]</code>.</td></tr>
-      <tr><th scope="row"><code>table.artificial</code>, <code>originalRows</code>, <code>flipped</code></th><td><code>Set&lt;number&gt;</code>, <code>number[]</code>, объект соответствий строк</td><td>Множество искусственных столбцов удобно проверять через <code>has</code>. <code>originalRows</code> хранит номера исходных строк, когда удаляются зависимые. <code>flipped</code> — таблица смены знаков при умножении ограничения на −1.</td></tr>
+      <tr><th scope="row"><code>flipped</code></th><td>объект соответствий строк</td><td>Хранит новые знаки ограничений при умножении строки на −1. Например, «больше или равно» меняется на «меньше или равно».</td></tr>
       <tr><th scope="row"><code>estimates</code>, <code>enteringOptions</code>, <code>entering</code></th><td><code>Fraction[]</code>, <code>number[]</code>, <code>number</code></td><td>Строка оценок \(\Delta_j=z_j-c_j\), кандидаты на вход в базис и номер выбранного столбца. Массив кандидатов сортируется. По имени <code>entering</code> видно, что это входящая переменная.</td></tr>
       <tr><th scope="row"><code>ratios</code>, <code>leavingOptions</code>, <code>leaving</code>, <code>pivot</code></th><td><code>(Fraction | null)[]</code>, <code>number[]</code>, <code>number</code>, <code>Fraction</code></td><td>Столбец отношений \(\delta/a\), номера допустимых строк, индекс выходящей строки и её разрешающий элемент. <code>null</code> соответствует прочерку в тетради. Отношение 0 при положительном делителе остаётся допустимым.</td></tr>
       <tr><th scope="row"><code>pivotRow</code>, <code>pivotRight</code>, <code>scale</code></th><td><code>Fraction[]</code>, <code>Fraction</code>, <code>Fraction</code></td><td>Разделённая ведущая строка, её разделённая правая часть и старый коэффициент в ведущем столбце другой строки. <code>scale</code> показывает, сколько копий ведущей строки нужно вычесть.</td></tr>
@@ -72,7 +72,7 @@
   <h4>От арифметики к таблице</h4>
   <details class="op-function" data-source="simplex:indices">
     <summary><code>indices</code> — что делает</summary>
-    <p>Строит массив 0…n−1. Он нужен для нумерации столбцов и для пересчёта индексов после удаления искусственных переменных.</p>
+    <p>Строит массив 0…n−1. Он нужен для нумерации столбцов.</p>
     <p><strong>На бумаге.</strong> На бумаге ты выписываешь номера столбцов вручную, начиная с 1.</p>
     <div class="op-excerpt"></div>
   </details>
@@ -126,20 +126,20 @@
   </details>
   <details class="op-function" data-source="simplex:constructor">
     <summary><code>constructor</code> — что делает</summary>
-    <p>Собирает поля таблицы, определяет свободные индексы, сохраняет номера исходных строк и заводит список снимков.</p>
+    <p>Собирает поля таблицы, определяет свободные индексы и заводит список снимков.</p>
     <p><strong>На бумаге.</strong> Подготавливаешь заголовки, подписываешь базис, отделяешь правую часть и фиксируешь каноническую запись.</p>
     <div class="op-excerpt"></div>
   </details>
   <details class="op-function" data-source="simplex:appendColumn">
     <summary><code>appendColumn</code> — что делает</summary>
     <p>Добавляет имя, нулевую цену и по одному коэффициенту в каждую строку матрицы. Только выбранная строка получает ненулевое значение.</p>
-    <p><strong>На бумаге.</strong> Так добавляешь столбец запаса, избытка или искусственного базиса.</p>
+    <p><strong>На бумаге.</strong> Так добавляешь столбец запаса или избытка.</p>
     <div class="op-excerpt"></div>
   </details>
   <details class="op-function" data-source="simplex:createTableau">
     <summary><code>createTableau</code> — что делает</summary>
-    <p>Приводит цель к максимуму, меняет направление нужных строк и формирует базис. Колонку с ненулевым коэффициентом только в одной строке приводит к единичной. В режиме допустимого старта добавляет \(W\), если обычный базис собрать не удалось.</p>
-    <p><strong>На бумаге.</strong> Начинаешь с канонической записи. Обычный старт допускает отрицательные правые части, чтобы ветка выбора могла распознать двойственно допустимую таблицу.</p>
+    <p>Приводит цель к максимуму, меняет знак нужных строк, добавляет столбцы запаса или избытка. Подходящий столбец с ненулевым коэффициентом только в одной строке приводит к единичному.</p>
+    <p><strong>На бумаге.</strong> Строишь каноническую форму и выбираешь начальный базис. Для прямого симплекса правые части начальной таблицы должны быть неотрицательными.</p>
     <div class="op-excerpt"></div>
   </details>
   <h4>Итерация и выходы из неё</h4>
@@ -147,30 +147,6 @@
     <summary><code>primalSimplex</code> — что делает</summary>
     <p>На каждом шаге заново считает оценки, выбирает входящий столбец среди отрицательных оценок и выходящую строку по минимальному допустимому отношению. Записывает снимок, пересчитывает таблицу и повторяет. Отдаёт <code>optimal</code>, <code>unbounded</code> или <code>limit</code>.</p>
     <p><strong>На бумаге.</strong> Идёшь от строки оценок к ведущей колонке, от колонки к отношениям, затем меняешь базис. Засчитываешь нулевое отношение, если ведущий коэффициент положительный.</p>
-    <div class="op-excerpt"></div>
-  </details>
-  <details class="op-function" data-source="simplex:restorePrimalFeasibility">
-    <summary><code>restorePrimalFeasibility</code> — что делает</summary>
-    <p>Запасная ветка при неотрицательных оценках и отрицательном \(\delta\). Берёт отрицательную правую часть и выбирает колонку по максимальному \(\Delta/a\) среди отрицательных коэффициентов строки. При отсутствии кандидата ограничения несовместны.</p>
-    <p><strong>На бумаге.</strong> Когда старт прямого симплекса невозможен, в этих условиях можно восстановить допустимость двойственным пересчётом. Эта функция остаётся внутри файла вкладки.</p>
-    <div class="op-excerpt"></div>
-  </details>
-  <details class="op-function" data-source="simplex:dropRow">
-    <summary><code>dropRow</code> — что делает</summary>
-    <p>Удаляет строку, её правую часть, базисный столбец из списка базиса и исходный номер строки.</p>
-    <p><strong>На бумаге.</strong> В первой фазе зависимая строка может свестись к \(0=0\). Её можно вычеркнуть.</p>
-    <div class="op-excerpt"></div>
-  </details>
-  <details class="op-function" data-source="simplex:finishPhaseOne">
-    <summary><code>finishPhaseOne</code> — что делает</summary>
-    <p>Отбирает обычные столбцы, возвращает исходные цены и перенумеровывает базисные и небазисные индексы.</p>
-    <p><strong>На бумаге.</strong> Ты зачёркиваешь \(W\), заново подписываешь столбцы и возвращаешь целевую функцию исходной задачи.</p>
-    <div class="op-excerpt"></div>
-  </details>
-  <details class="op-function" data-source="simplex:artificialBasis">
-    <summary><code>artificialBasis</code> — что делает</summary>
-    <p>При отсутствии подходящего старта запускает фазу I с целью \(-\sum W_i\). При нулевом максимуме убирает искусственные столбцы, при отрицательном фиксирует несовместность. Затем запускает фазу II с исходной целью.</p>
-    <p><strong>На бумаге.</strong> На черновике сначала ищешь допустимый начальный план. Когда искусственные переменные выведены, решаешь исходную задачу. Эта ветка нужна при открытии сложной задачи во вкладке обычного симплекса.</p>
     <div class="op-excerpt"></div>
   </details>
   <h4>От условия до ответа</h4>
@@ -182,13 +158,13 @@
   </details>
   <details class="op-function" data-source="simplex:solveFromInitialTableau">
     <summary><code>solveFromInitialTableau</code> — что делает</summary>
-    <p>Выбирает один из трёх описанных маршрутов по знакам правых частей и оценок. Сохраняет названия реально пройденных шагов.</p>
+    <p>Строит начальную таблицу и запускает прямой симплекс. Если базис не удалось построить, возвращает сообщение об ошибке.</p>
     <p><strong>На бумаге.</strong> Перед первой таблицей проверяешь, выполнены ли условия старта выбранного алгоритма.</p>
     <div class="op-excerpt"></div>
   </details>
   <details class="op-function" data-source="simplex:run">
     <summary><code>run</code> — что делает</summary>
-    <p>Читает данные формы, вызывает функцию выбора маршрута. Для успешного расчёта извлекает финальные \(\delta\) и \(\Delta\) свободных столбцов и передаёт их в отчёт.</p>
+    <p>Читает данные формы, строит начальную таблицу и запускает расчёт. Для успешного расчёта извлекает финальные \(\delta\) и \(\Delta\) свободных столбцов и передаёт их в отчёт.</p>
     <p><strong>На бумаге.</strong> Переписываешь условие, решаешь, затем отдельно показываешь критерий остановки и ответ.</p>
     <div class="op-excerpt"></div>
   </details>
@@ -279,14 +255,14 @@
   </details>
   <details class="op-function" data-source="optimality:findDualPoint">
     <summary><code>findDualPoint</code> — что делает</summary>
-    <p>Добавляет к условиям из \(I,J\) все двойственные неравенства. Преобразует знаки переменных, ставит нулевую цель, ищет допустимую точку и восстанавливает исходный \(y\).</p>
+    <p>Добавляет к условиям из \(I,J\) все двойственные неравенства. Преобразует знаки переменных, собирает вспомогательную задачу, ищет допустимую точку и восстанавливает исходный \(y\).</p>
     <p><strong>На бумаге.</strong> При свободных параметрах подставляешь семейство решений в неравенства. Код решает эквивалентную задачу допустимости.</p>
     <div class="op-excerpt"></div>
   </details>
   <h4>Что выполняется при поиске точки семейства</h4>
   <details class="op-function" data-source="optimality:appendColumn">
     <summary><code>appendColumn</code> — что делает</summary>
-    <p>Внутренний помощник <code>createFeasibleTableau</code>. Добавляет новый столбец с нулевой ценой и ненулевым коэффициентом только в заданной строке.</p>
+    <p>Внутренний помощник <code>createFeasibleTableau</code>. Добавляет новый столбец с ненулевым коэффициентом только в заданной строке. Цена равна нулю для запаса и избытка, а для искусственной переменной равна минус единице.</p>
     <p><strong>На бумаге.</strong> Вписываешь запас, избыток или искусственную переменную для одного ограничения.</p>
     <div class="op-excerpt"></div>
   </details>
@@ -311,7 +287,7 @@
   <details class="op-function" data-source="optimality:estimates">
     <summary><code>estimates</code> — что делает</summary>
     <p>Для каждого столбца берёт его коэффициенты, вычисляет скалярное произведение с <code>basicPrices()</code> и вычитает цену самого столбца.</p>
-    <p><strong>На бумаге.</strong> Это нижняя строка \(\Delta_j=z_j-c_j\). Для базисных столбцов она нулевая, поэтому отчёт печатает только свободные.</p>
+    <p><strong>На бумаге.</strong> Это нижняя строка \(\Delta_j=z_j-c_j\). Для базисных столбцов она нулевая.</p>
     <div class="op-excerpt"></div>
   </details>
   <details class="op-function" data-source="optimality:objective">
@@ -326,45 +302,21 @@
     <p><strong>На бумаге.</strong> Это жорданов пересчёт. Код хранит и базисные столбцы, поэтому ведущий столбец становится единичным.</p>
     <div class="op-excerpt"></div>
   </details>
-  <details class="op-function" data-source="optimality:note">
-    <summary><code>note</code> — что делает</summary>
-    <p>Записывает название этапа и текст без числового снимка.</p>
-    <p><strong>На бумаге.</strong> Это пояснение между таблицами, например переход к правилу Бланда.</p>
-    <div class="op-excerpt"></div>
-  </details>
-  <details class="op-function" data-source="optimality:record">
-    <summary><code>record</code> — что делает</summary>
-    <p>Передаёт текущие оценки, значение цели, отношения и координаты ведущего элемента в <code>tableauSnapshot</code>.</p>
-    <p><strong>На бумаге.</strong> Так сохраняется вид таблицы до пересчёта, включая выделенный ведущий элемент.</p>
-    <div class="op-excerpt"></div>
-  </details>
-  <details class="op-function" data-source="optimality:dropRow">
-    <summary><code>dropRow</code> — что делает</summary>
-    <p>Удаляет строку, её правую часть, базисный столбец из списка базиса и исходный номер строки.</p>
-    <p><strong>На бумаге.</strong> В первой фазе зависимая строка может свестись к \(0=0\). Её можно вычеркнуть.</p>
-    <div class="op-excerpt"></div>
-  </details>
-  <details class="op-function" data-source="optimality:finishPhaseOne">
-    <summary><code>finishPhaseOne</code> — что делает</summary>
-    <p>Отбирает обычные столбцы, возвращает исходные цены и перенумеровывает базисные и небазисные индексы.</p>
-    <p><strong>На бумаге.</strong> Ты зачёркиваешь \(W\), заново подписываешь столбцы и возвращаешь целевую функцию исходной задачи.</p>
-    <div class="op-excerpt"></div>
-  </details>
   <details class="op-function" data-source="optimality:constructor">
     <summary><code>constructor</code> — что делает</summary>
-    <p>Собирает поля таблицы, определяет свободные индексы, сохраняет номера исходных строк и заводит список снимков.</p>
-    <p><strong>На бумаге.</strong> Подготавливаешь заголовки, подписываешь базис, отделяешь правую часть и фиксируешь каноническую запись.</p>
+    <p>Собирает поля таблицы, определяет свободные индексы и запоминает искусственные столбцы.</p>
+    <p><strong>На бумаге.</strong> Выделяешь базисные столбцы, правую часть и цены вспомогательной задачи.</p>
     <div class="op-excerpt"></div>
   </details>
   <details class="op-function" data-source="optimality:optimizeFeasibleBasis">
     <summary><code>optimizeFeasibleBasis</code> — что делает</summary>
-    <p>Локальный прямой симплекс для фаз внутренней задачи. Выбирает колонку по отрицательной оценке и строку по отношениям, вызывает <code>exchange</code>.</p>
-    <p><strong>На бумаге.</strong> Улучшаешь вспомогательную цель \(-\sum W_i\) до нуля, если это возможно. После удаления искусственных столбцов нулевая цель поиска допустимости уже оптимальна.</p>
+    <p>Локальный прямой симплекс для вспомогательной задачи. Выбирает колонку по отрицательной оценке и строку по отношениям, вызывает <code>exchange</code>.</p>
+    <p><strong>На бумаге.</strong> Улучшаешь вспомогательную цель \(-\sum W_i\) до нуля, если это возможно. При нулевом значении цели все искусственные переменные равны нулю.</p>
     <div class="op-excerpt"></div>
   </details>
   <details class="op-function" data-source="optimality:artificialBasis">
     <summary><code>artificialBasis</code> — что делает</summary>
-    <p>Организует две фазы, удаляет зависимые строки и возвращает таблицу с допустимой точкой или статус ошибки совместности.</p>
+    <p>Запускает поиск, если в стартовой таблице есть искусственные переменные. Возвращает допустимую точку, если в итоге их сумма равна нулю.</p>
     <p><strong>На бумаге.</strong> Проверяешь, можно ли полностью обнулить искусственные переменные, сохранив все исходные ограничения на \(y\).</p>
     <div class="op-excerpt"></div>
   </details>

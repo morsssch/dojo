@@ -92,12 +92,13 @@ export const defense = {
       ],
     },
     {
-      question: 'Где учитывается зацикливание и что происходит без допустимого начального базиса?',
-      answer: 'В primalSimplex запоминаю наборы базисных столбцов. При повторе перехожу к правилу Бланда. Старт проверяю раньше, в solveFromInitialTableau: при подходящих оценках использую двойственный пересчёт, в остальных случаях строю допустимый базис методом искусственного базиса.',
-      keywords: 'вырождение бланда маршрут повтор старт миб фаза искусственный',
+      question: 'Где проверяется возможность запуска и учитывается зацикливание?',
+      answer: 'В primalSimplex запоминаю наборы базисных столбцов. При повторе перехожу к правилу Бланда. В solveFromInitialTableau проверяю, удалось ли построить начальную таблицу. Перед первой итерацией проверяю, что все её правые части неотрицательны.',
+      keywords: 'вырождение бланда повтор старт начальный базис',
       places: [
         ['primalSimplex', 'const key = table.basic', 'visited.add(key)', 'Повтор базиса'],
-        ['solveFromInitialTableau', 'if (table?.right.every', '({ table, status } = artificialBasis', 'Выбор способа старта'],
+        ['solveFromInitialTableau', 'const table = createTableau', 'const status = primalSimplex', 'Построение начальной таблицы'],
+        ['primalSimplex', 'if (table.right.some', 'throw new Error', 'Проверка правых частей'],
       ],
     },
   ],
@@ -165,7 +166,7 @@ export const defense = {
       places: [
         ['checkPlan', 'const hasFreeVariables =', 'const candidate = findDualPoint', 'Когда нужен поиск'],
         ['findDualPoint', 'const parts = model.domains', "return [sign === '>='", 'Замены для знаков переменных'],
-        ['findDualPoint', 'const { table, status } = artificialBasis', "sense: 'max'", 'Вспомогательная задача допустимости'],
+        ['findDualPoint', 'const { table, status } = artificialBasis', "relations: [...dualRelations", 'Вспомогательная задача допустимости'],
       ],
     },
     {
